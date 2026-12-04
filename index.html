@@ -1,0 +1,363 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>PocketForge AI - Mobile App Builder</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body { background-color: #09090b; color: #f4f4f5; font-family: system-ui, -apple-system, sans-serif; }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    pre { tab-size: 2; }
+  </style>
+</head>
+<body class="h-screen w-screen overflow-hidden flex flex-col">
+
+  <!-- Header Superior -->
+  <header class="h-14 bg-zinc-900 border-b border-zinc-800 px-4 flex items-center justify-between shrink-0">
+    <div class="flex items-center gap-2">
+      <div class="w-8 h-8 rounded-lg bg-indigo-600 flex items-center justify-center font-bold text-white shadow-lg shadow-indigo-500/30">
+        PF
+      </div>
+      <div>
+        <h1 class="text-sm font-bold tracking-tight text-white leading-none">PocketForge AI</h1>
+        <span id="project-status" class="text-[11px] text-emerald-400">Listo • Fase 1 MVP</span>
+      </div>
+    </div>
+    <button onclick="downloadProject()" class="bg-indigo-600 hover:bg-indigo-500 active:scale-95 transition text-white text-xs font-semibold px-3 py-2 rounded-lg flex items-center gap-1.5">
+      <span>⬇</span> Exportar App
+    </button>
+  </header>
+
+  <!-- Contenedor Principal de Pestañas -->
+  <main class="flex-1 overflow-hidden relative">
+
+    <!-- PESTAÑA 1: CHAT IA -->
+    <section id="tab-chat" class="h-full flex flex-col">
+      <div id="chat-messages" class="flex-1 overflow-y-auto p-4 space-y-3">
+        <div class="bg-zinc-900 border border-zinc-800 rounded-2xl p-3.5 text-sm text-zinc-200 max-w-[90%]">
+          <p class="font-semibold text-indigo-400 mb-1">Arquitecto PocketForge</p>
+          <p>Dime qué app o función quieres crear. Generaré el código completo y limpio sin cortes, y podrás verlo al instante en la pestaña <b>Vista Previa</b>.</p>
+          <p class="text-xs text-zinc-400 mt-2">💡 Tip: Si seleccionas un elemento en Vista Previa, se vinculará aquí automáticamente.</p>
+        </div>
+      </div>
+
+      <!-- Indicador de Elemento Seleccionado (Inspector Táctil) -->
+      <div id="selected-element-banner" class="hidden bg-indigo-950/90 border-t border-indigo-700 px-4 py-2 flex items-center justify-between text-xs">
+        <span class="text-indigo-200 truncate">🎯 Editando: <b id="selected-element-label">Elemento</b></span>
+        <button onclick="clearSelectedElement()" class="text-indigo-300 font-bold ml-2">✕</button>
+      </div>
+
+      <!-- Barra de Entrada -->
+      <div class="p-3 bg-zinc-900 border-t border-zinc-800 flex gap-2 items-end shrink-0">
+        <textarea id="prompt-input" rows="1" placeholder="Ej: Crea una app de tareas con modo oscuro..." 
+          class="flex-1 bg-zinc-950 border border-zinc-700 rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-zinc-500 focus:outline-none focus:border-indigo-500 resize-none max-h-28"></textarea>
+        <button id="send-btn" onclick="handleSend()" class="bg-indigo-600 hover:bg-indigo-500 active:scale-95 transition text-white font-semibold px-4 py-2.5 rounded-xl text-sm shrink-0">
+          Enviar
+        </button>
+      </div>
+    </section>
+
+    <!-- PESTAÑA 2: VISTA PREVIA EN VIVO + INSPECTOR TÁCTIL -->
+    <section id="tab-preview" class="hidden h-full flex flex-col bg-zinc-950">
+      <div class="h-11 bg-zinc-900 border-b border-zinc-800 px-3 flex items-center justify-between shrink-0">
+        <span class="text-xs text-zinc-400 font-medium">Vista Previa Móvil</span>
+        <button id="inspect-toggle-btn" onclick="toggleInspectMode()" class="text-xs px-3 py-1.5 rounded-lg border border-zinc-700 bg-zinc-800 text-zinc-200 font-medium transition">
+          👆 Inspector Táctil: OFF
+        </button>
+      </div>
+      <div class="flex-1 p-2 flex items-center justify-center overflow-hidden">
+        <iframe id="preview-frame" class="w-full h-full bg-white rounded-xl border border-zinc-800 shadow-2xl"></iframe>
+      </div>
+    </section>
+
+    <!-- PESTAÑA 3: CÓDIGO (ARCHIVOS) -->
+    <section id="tab-code" class="hidden h-full flex flex-col bg-zinc-950">
+      <div class="h-11 bg-zinc-900 border-b border-zinc-800 px-3 flex items-center justify-between shrink-0">
+        <span class="text-xs font-mono text-indigo-400">index.html</span>
+        <button onclick="copyCurrentCode()" class="text-xs bg-zinc-800 hover:bg-zinc-700 text-zinc-200 px-3 py-1.5 rounded-lg">
+          📋 Copiar Código
+        </button>
+      </div>
+      <pre id="code-viewer" class="flex-1 overflow-auto p-4 text-xs font-mono text-emerald-300 leading-relaxed select-all"></pre>
+    </section>
+
+    <!-- PESTAÑA 4: AJUSTES Y API -->
+    <section id="tab-settings" class="hidden h-full overflow-y-auto p-4 space-y-5 bg-zinc-950">
+      <div class="bg-zinc-900 border border-zinc-800 rounded-2xl p-4 space-y-3">
+        <h2 class="text-sm font-bold text-white">1. Cerebro IA (Gemini API)</h2>
+        <p class="text-xs text-zinc-400">Pega tu clave de Google AI Studio. Se guarda únicamente en la memoria local de tu navegador.</p>
+        <input id="api-key-input" type="password" placeholder="AIzaSy..." 
+          class="w-full bg-zinc-950 border border-zinc-700 rounded-xl px-3 py-2.5 text-sm text-white focus:outline-none focus:border-indigo-500" />
+        <div class="flex gap-2">
+          <select id="model-select" class="flex-1 bg-zinc-950 border border-zinc-700 rounded-xl px-3 py-2 text-xs text-white">
+            <option value="gemini-2.5-flash">Gemini 2.5 Flash (Rápido)</option>
+            <option value="gemini-2.5-pro">Gemini 2.5 Pro (Máxima precisión)</option>
+          </select>
+          <button onclick="saveSettings()" class="bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold px-4 py-2 rounded-xl">
+            Guardar
+          </button>
+        </div>
+      </div>
+
+      <div class="bg-zinc-900 border border-zinc-800 rounded-2xl p-4 space-y-2">
+        <h2 class="text-sm font-bold text-white">2. Próxima Fase: GitHub & APK</h2>
+        <p class="text-xs text-zinc-400">En la Fase 2 conectaremos aquí tu Token de GitHub para subir cambios y disparar GitHub Actions automáticamente con un botón.</p>
+        <button onclick="resetDemoProject()" class="mt-2 w-full bg-zinc-800 hover:bg-zinc-700 text-zinc-300 text-xs py-2.5 rounded-xl">
+          Restaurar plantilla inicial
+        </button>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Navegación Inferior Táctil -->
+  <nav class="h-16 bg-zinc-900 border-t border-zinc-800 grid grid-cols-4 shrink-0">
+    <button onclick="switchTab('chat')" id="nav-chat" class="flex flex-col items-center justify-center gap-1 text-indigo-400 font-semibold">
+      <span class="text-lg">💬</span>
+      <span class="text-[11px]">Chat IA</span>
+    </button>
+    <button onclick="switchTab('preview')" id="nav-preview" class="flex flex-col items-center justify-center gap-1 text-zinc-400">
+      <span class="text-lg">📱</span>
+      <span class="text-[11px]">Vista Previa</span>
+    </button>
+    <button onclick="switchTab('code')" id="nav-code" class="flex flex-col items-center justify-center gap-1 text-zinc-400">
+      <span class="text-lg">📄</span>
+      <span class="text-[11px]">Código</span>
+    </button>
+    <button onclick="switchTab('settings')" id="nav-settings" class="flex flex-col items-center justify-center gap-1 text-zinc-400">
+      <span class="text-lg">⚙️</span>
+      <span class="text-[11px]">Ajustes</span>
+    </button>
+  </nav>
+
+  <script>
+    // Plantilla inicial del proyecto que el usuario está construyendo
+    const DEFAULT_APP_CODE = `<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <script src="https://cdn.tailwindcss.com"><\/script>
+</head>
+<body class="bg-slate-900 text-white min-h-screen flex flex-col items-center justify-center p-6 text-center">
+  <div class="bg-slate-800 border border-slate-700 p-6 rounded-2xl max-w-sm w-full shadow-xl">
+    <span class="text-3xl">🚀</span>
+    <h1 class="text-xl font-bold mt-3">Tu Nueva App</h1>
+    <p class="text-slate-400 text-sm mt-2">Pídele a PocketForge en el chat que construya tu aplicación aquí.</p>
+    <button id="btn-demo" class="mt-5 w-full bg-indigo-600 py-2.5 rounded-xl font-semibold text-sm">Botón de Prueba</button>
+  </div>
+</body>
+</html>`;
+
+    let currentCode = localStorage.getItem('pf_current_code') || DEFAULT_APP_CODE;
+    let inspectMode = false;
+    let selectedElementInfo = null;
+
+    // Inicialización
+    window.addEventListener('DOMContentLoaded', () => {
+      document.getElementById('api-key-input').value = localStorage.getItem('pf_api_key') || '';
+      document.getElementById('model-select').value = localStorage.getItem('pf_model') || 'gemini-2.5-flash';
+      updateCodeAndPreview(currentCode);
+    });
+
+    // Cambiar pestañas
+    function switchTab(tabName) {
+      ['chat', 'preview', 'code', 'settings'].forEach(t => {
+        document.getElementById('tab-' + t).classList.add('hidden');
+        const nav = document.getElementById('nav-' + t);
+        nav.classList.remove('text-indigo-400', 'font-semibold');
+        nav.classList.add('text-zinc-400');
+      });
+      document.getElementById('tab-' + tabName).classList.remove('hidden');
+      const activeNav = document.getElementById('nav-' + tabName);
+      activeNav.classList.remove('text-zinc-400');
+      activeNav.classList.add('text-indigo-400', 'font-semibold');
+    }
+
+    // Actualizar código y vista previa con inyección segura del Inspector Táctil
+    function updateCodeAndPreview(code) {
+      currentCode = code;
+      localStorage.setItem('pf_current_code', currentCode);
+      document.getElementById('code-viewer').textContent = currentCode;
+
+      const inspectorScript = `
+        <script>
+          window.inspectEnabled = ${inspectMode};
+          window.addEventListener('message', (e) => {
+            if (e.data && e.data.type === 'TOGGLE_INSPECT') {
+              window.inspectEnabled = e.data.enabled;
+            }
+          });
+          document.addEventListener('click', function(e) {
+            if (!window.inspectEnabled) return;
+            e.preventDefault();
+            e.stopPropagation();
+            const el = e.target;
+            const label = el.tagName.toLowerCase() + (el.id ? '#' + el.id : '') + ' ("' + (el.innerText || '').slice(0, 25).trim() + '")';
+            window.parent.postMessage({ type: 'ELEMENT_SELECTED', label: label, html: el.outerHTML }, '*');
+          }, true);
+        <\/script>
+      `;
+
+      const frame = document.getElementById('preview-frame');
+      frame.srcdoc = currentCode.includes('</body>')
+        ? currentCode.replace('</body>', inspectorScript + '</body>')
+        : currentCode + inspectorScript;
+    }
+
+    // Activar/Desactivar Inspector Táctil
+    function toggleInspectMode() {
+      inspectMode = !inspectMode;
+      const btn = document.getElementById('inspect-toggle-btn');
+      btn.textContent = inspectMode ? '👆 Inspector Táctil: ON (Toca algo)' : '👆 Inspector Táctil: OFF';
+      btn.className = inspectMode
+        ? 'text-xs px-3 py-1.5 rounded-lg border border-indigo-500 bg-indigo-600 text-white font-semibold transition'
+        : 'text-xs px-3 py-1.5 rounded-lg border border-zinc-700 bg-zinc-800 text-zinc-200 font-medium transition';
+
+      const frame = document.getElementById('preview-frame');
+      if (frame.contentWindow) {
+        frame.contentWindow.postMessage({ type: 'TOGGLE_INSPECT', enabled: inspectMode }, '*');
+      }
+    }
+
+    // Escuchar selección desde el iframe
+    window.addEventListener('message', (event) => {
+      if (event.data && event.data.type === 'ELEMENT_SELECTED') {
+        selectedElementInfo = event.data;
+        document.getElementById('selected-element-label').textContent = event.data.label;
+        document.getElementById('selected-element-banner').classList.remove('hidden');
+        toggleInspectMode();
+        switchTab('chat');
+        document.getElementById('prompt-input').focus();
+      }
+    });
+
+    function clearSelectedElement() {
+      selectedElementInfo = null;
+      document.getElementById('selected-element-banner').classList.add('hidden');
+    }
+
+    // Añadir burbuja al chat
+    function appendMessage(sender, text, isError = false) {
+      const container = document.getElementById('chat-messages');
+      const div = document.createElement('div');
+      div.className = sender === 'user'
+        ? 'bg-indigo-600 text-white rounded-2xl p-3.5 text-sm max-w-[85%] ml-auto'
+        : `bg-zinc-900 border ${isError ? 'border-red-500/50 text-red-200' : 'border-zinc-800 text-zinc-200'} rounded-2xl p-3.5 text-sm max-w-[90%]`;
+      div.innerHTML = text;
+      container.appendChild(div);
+      container.scrollTop = container.scrollHeight;
+    }
+
+    // Enviar instrucción a Gemini
+    async function handleSend() {
+      const input = document.getElementById('prompt-input');
+      const prompt = input.value.trim();
+      if (!prompt) return;
+
+      const apiKey = localStorage.getItem('pf_api_key');
+      const model = localStorage.getItem('pf_model') || 'gemini-2.5-flash';
+
+      let userDisplay = prompt;
+      if (selectedElementInfo) {
+        userDisplay = `<span class="text-[11px] bg-indigo-800 px-2 py-0.5 rounded block mb-1">🎯 ${selectedElementInfo.label}</span>` + prompt;
+      }
+      appendMessage('user', userDisplay);
+      input.value = '';
+
+      if (!apiKey) {
+        appendMessage('ai', '⚠️ Aún no has puesto tu <b>API Key de Gemini</b>. Ve a la pestaña <b>⚙️ Ajustes</b>, pégala y guarda para generar apps reales.', true);
+        return;
+      }
+
+      const sendBtn = document.getElementById('send-btn');
+      sendBtn.disabled = true;
+      sendBtn.textContent = '...';
+      document.getElementById('project-status').textContent = 'Generando código...';
+
+      const systemInstruction = `Eres el motor de ingeniería de PocketForge AI. Tu única tarea es actualizar o crear un archivo index.html completo, moderno, responsivo para móvil (usando Tailwind CSS vía CDN) y 100% funcional con JavaScript integrado.
+REGLAS ESTRICTAS:
+1. Devuelve SIEMPRE el código HTML completo desde <!DOCTYPE html> hasta </html>. NUNCA uses comentarios como "// resto del código aquí" ni cortes el archivo.
+2. Responde ÚNICAMENTE con un objeto JSON válido con esta estructura exacta: {"resumen": "Breve explicación de 1 línea de lo que hiciste", "html": "<!DOCTYPE html>..."}`;
+
+      const fullUserPrompt = `CÓDIGO ACTUAL DEL PROYECTO:
+${currentCode}
+
+${selectedElementInfo ? `ELEMENTO SELECCIONADO POR EL USUARIO:
+${selectedElementInfo.html}
+
+` : ''}INSTRUCCIÓN DEL USUARIO:
+${prompt}`;
+
+      try {
+        const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            systemInstruction: { parts: [{ text: systemInstruction }] },
+            contents: [{ parts: [{ text: fullUserPrompt }] }],
+            generationConfig: {
+              responseMimeType: "application/json",
+              temperature: 0.2
+            }
+          })
+        });
+
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error?.message || 'Error en la API de Gemini');
+
+        const rawText = data.candidates[0].content.parts[0].text;
+        const parsed = JSON.parse(rawText);
+
+        if (parsed.html && parsed.html.includes('</html>')) {
+          updateCodeAndPreview(parsed.html);
+          clearSelectedElement();
+          appendMessage('ai', `✅ <b>Listo:</b> ${parsed.resumen || 'Aplicación actualizada.'}<br><button onclick="switchTab('preview')" class="mt-2 bg-indigo-600/30 border border-indigo-500/50 text-indigo-300 text-xs px-3 py-1.5 rounded-lg">Ver resultado en pantalla →</button>`);
+        } else {
+          throw new Error('La respuesta llegó incompleta. Intenta pedir el cambio de forma más específica.');
+        }
+      } catch (err) {
+        appendMessage('ai', `❌ Error: ${err.message}`, true);
+      } finally {
+        sendBtn.disabled = false;
+        sendBtn.textContent = 'Enviar';
+        document.getElementById('project-status').textContent = 'Listo • Fase 1 MVP';
+      }
+    }
+
+    function saveSettings() {
+      const key = document.getElementById('api-key-input').value.trim();
+      const model = document.getElementById('model-select').value;
+      localStorage.setItem('pf_api_key', key);
+      localStorage.setItem('pf_model', model);
+      alert('Configuración guardada correctamente.');
+      switchTab('chat');
+    }
+
+    function copyCurrentCode() {
+      navigator.clipboard.writeText(currentCode);
+      alert('Código completo copiado al portapapeles.');
+    }
+
+    function downloadProject() {
+      const blob = new Blob([currentCode], { type: 'text/html' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'index.html';
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    function resetDemoProject() {
+      if (confirm('¿Restaurar la plantilla inicial?')) {
+        updateCodeAndPreview(DEFAULT_APP_CODE);
+        switchTab('preview');
+      }
+    }
+  </script>
+</body>
+</html>
